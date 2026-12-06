@@ -1,0 +1,27 @@
+name: Refresh CreditLens Snapshot
+on:
+  schedule:
+    - cron: "0 */4 * * 1-5"
+  workflow_dispatch:
+
+jobs:
+  update-dashboard:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - run: |
+          mkdir -p dashboard
+          cp build.py src.html index.html dashboard/
+      - run: python -m pipeline.cli snapshot
+      - run: cp dashboard/index.html index.html
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/ index.html
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Auto-refresh market snapshot" && git push)
