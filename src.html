@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CreditLens — Credit Early-Warning</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a terminal for a credit analyst — clinical, dense, every number sourced.
+   IDEA: a credit committee screen: verdict first, evidence beneath, sources one click away.
+   PICTURE: the CEWIS dial and decision panel lead; trend and evidence charts follow.
+   COLOUR and TYPE: graphite night ground, one cyan accent, risk colours reserved for risk. IBM Plex Sans with tabular figures.
+   LAYOUT: sticky top bar (company, refresh status), tab rail, 12-col grid that collapses to one column under 760px. */
+:root{--bg:#0b0e13;--panel:#11161e;--panel2:#161c26;--line:#232c3a;--ink:#e6ebf2;--mute:#8c97a8;--faint:#5c6778;--acc:#4cc2ff;
+--g:#2fb36b;--y:#e2c043;--o:#f08a24;--r:#ef5353;--gbg:rgba(47,179,107,.14);--ybg:rgba(226,192,67,.14);--obg:rgba(240,138,36,.15);--rbg:rgba(239,83,83,.15);
+--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;color-scheme:dark}
+body[data-skin=light]{--bg:#f4f6f9;--panel:#ffffff;--panel2:#f7f9fc;--line:#dde3eb;--ink:#141a23;--mute:#5a6576;--faint:#8b95a5;--acc:#0a6fb0;
+--g:#13844a;--y:#9a7a00;--o:#c25e00;--r:#c62f2f;--gbg:#e3f4ea;--ybg:#f8f0cf;--obg:#fde9d6;--rbg:#fbe1e1;
+--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--s6:#008a17;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.num{text-align:right;white-space:nowrap}
+.mute{color:var(--mute)}.small{font-size:12.5px}
+</style>
+</head>
+<body data-skin="dark">
+
+<style>
+.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:10px max(2vw,14px)}
+.brand{font:600 17px "IBM Plex Sans Condensed",sans-serif;letter-spacing:.2px;display:flex;align-items:center;gap:8px}
+.brand i{width:10px;height:10px;border-radius:2px;background:var(--acc);display:inline-block}
+.search{position:relative;flex:1 1 280px;max-width:460px}
+.search input{width:100%;height:40px;border-radius:8px;border:1px solid var(--line);background:var(--panel);padding:0 12px;font-size:15px}
+.sugg{position:absolute;left:0;right:0;top:44px;background:var(--panel);border:1px solid var(--line);border-radius:8px;display:none;max-height:320px;overflow:auto;box-shadow:0 12px 30px rgba(0,0,0,.35)}
+.sugg button{display:flex;justify-content:space-between;width:100%;text-align:left;background:none;border:0;padding:10px 12px;cursor:pointer;min-height:44px}
+.sugg button:hover,.sugg button.on{background:var(--panel2)}
+.status{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mute);margin-left:auto;flex-wrap:wrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--y);flex:none}
+.dot.live{background:var(--g)}.dot.err{background:var(--r)}
+.btn{height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--acc)}.btn:disabled{opacity:.45;cursor:not-allowed}.btn.pri{background:var(--acc);color:#04121c;border-color:var(--acc);font-weight:600}
+.tabs{display:flex;gap:2px;overflow-x:auto;padding:0 max(2vw,14px);scrollbar-width:none}
+.tabs a{flex:none;padding:10px 14px;color:var(--mute);text-decoration:none;border-bottom:2px solid transparent;white-space:nowrap;font-weight:500}
+.tabs a.on{color:var(--ink);border-color:var(--acc)}
+</style>
+<header class="top">
+  <div class="bar">
+    <div class="brand"><i></i>CreditLens</div>
+    <div class="search">
+      <input id="q" placeholder="Search company, NSE symbol…" autocomplete="off" aria-label="Search company">
+      <div class="sugg" id="sugg" role="listbox"></div>
+    </div>
+    <div class="status">
+      <span class="dot" id="sdot"></span><span id="stext">Loading…</span>
+      <select class="btn" id="interval" aria-label="Auto-refresh interval">
+        <option value="0">Auto-refresh off</option><option value="60">Every 1 min</option><option value="300">Every 5 min</option><option value="900">Every 15 min</option>
+      </select>
+      <button class="btn" id="refresh">Refresh</button>
+      <button class="btn" id="skin" aria-label="Toggle light or dark theme">Light</button>
+    </div>
+  </div>
+  <nav class="tabs" id="tabs">
+    <a href="#overview">Overview</a><a href="#credit">Credit &amp; cash flow</a><a href="#forensic">Forensic lab</a><a href="#peers">Peer benchmark</a><a href="#statements">Financials</a><a href="#ai">AI analyst</a><a href="#data">Data &amp; method</a>
+  </nav>
+</header>
+
+<style>
+main{padding:16px max(2vw,14px) 48px;max-width:1500px;margin:0 auto}
+.view{display:none}.view.on{display:block}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px}
+.c12{grid-column:span 12}.c8{grid-column:span 8}.c7{grid-column:span 7}.c6{grid-column:span 6}.c5{grid-column:span 5}.c4{grid-column:span 4}.c3{grid-column:span 3}
+@media(max-width:1100px){.c3{grid-column:span 6}.c4,.c5,.c7,.c8{grid-column:span 12}}
+@media(max-width:760px){.c3,.c4,.c5,.c6,.c7,.c8{grid-column:span 12}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.card h3{margin:0 0 10px;font-size:13px;font-weight:600;color:var(--mute)}
+.card h2{margin:0 0 4px;font-size:18px;line-height:1.25}
+.fig{position:relative;height:240px}.fig.tall{height:300px}
+.src{font-size:11.5px;color:var(--faint);margin-top:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.chip.green{background:var(--gbg);color:var(--g)}.chip.yellow{background:var(--ybg);color:var(--y)}.chip.orange{background:var(--obg);color:var(--o)}.chip.red{background:var(--rbg);color:var(--r)}.chip.grey{background:var(--panel2);color:var(--mute)}
+.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:500;text-align:left}
+.scroll{overflow-x:auto}
+@media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:9em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:8.5em;margin-inline-start:-9em;color:var(--mute)}}
+</style>
+<main>
+
+<!-- ============ OVERVIEW ============ -->
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px}
+@media(max-width:900px){.hero{grid-template-columns:1fr}}
+.coname{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px}
+.coname h1{margin:0;font-size:clamp(22px,2.6vw,30px);line-height:1.1}
+.mkt{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px;margin-top:14px}
+.mkt div b{display:block;font-size:17px;font-weight:600}.mkt div span{font-size:12px;color:var(--mute)}
+.range{height:6px;background:var(--panel2);border-radius:3px;position:relative;margin-top:6px}
+.range i{position:absolute;top:-3px;width:3px;height:12px;background:var(--acc);border-radius:2px}
+.verdict{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:center}
+@media(max-width:480px){.verdict{grid-template-columns:1fr}}
+.dial{position:relative;width:150px;height:150px;margin:auto}
+.dial svg{width:100%;height:100%}
+.dial b{position:absolute;inset:0;display:grid;place-content:center;text-align:center;font-size:38px;font-weight:700;line-height:1}
+.dial b small{font-size:11.5px;font-weight:500;color:var(--mute);margin-top:4px}
+.action{font-size:22px;font-weight:700;margin:6px 0 4px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kpi span{font-size:12px;color:var(--mute)}.kpi b{display:block;font-size:20px;font-weight:600;margin:2px 0}.kpi em{font-style:normal;font-size:12px;color:var(--mute)}
+.scores{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.score{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--panel)}
+.score .v{font-size:26px;font-weight:700}.score .meter{height:6px;border-radius:3px;background:var(--panel2);margin:8px 0 6px;overflow:hidden}.score .meter i{display:block;height:100%}
+.qa{display:grid;gap:0}
+.qa>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.qa p{margin:2px 0 0;color:var(--mute);font-size:12.5px}
+.pill{display:grid;grid-template-columns:150px minmax(0,1fr) 40px;gap:10px;align-items:center;padding:5px 0;font-size:13px}
+.pill .meter{height:8px;background:var(--panel2);border-radius:4px;overflow:hidden}.pill .meter i{display:block;height:100%;border-radius:4px}
+ul.trig{margin:6px 0 0;padding-left:18px}ul.trig li{margin:3px 0}
+</style>
+<section class="view" id="v-overview">
+  <div class="hero">
+    <div class="card">
+      <div class="coname"><h1 id="o-name">—</h1><span class="mute" id="o-tick"></span></div>
+      <div class="mute small" id="o-sector"></div>
+      <div class="mkt" id="o-mkt"></div>
+      <div class="src" id="o-mktsrc"></div>
+    </div>
+    <div class="card">
+      <div class="verdict">
+        <div class="dial" id="o-dial"></div>
+        <div>
+          <h3 style="margin:0">Credit decision · Credit Early-Warning &amp; Integrity Score</h3>
+          <div class="action" id="o-action">—</div>
+          <div id="o-band"></div>
+          <p class="small" id="o-detail" style="margin:8px 0 0"></p>
+          <p class="small mute" id="o-over" style="margin:4px 0 0"></p>
+          <ul class="trig small" id="o-why"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="scores" id="o-scores" style="margin-top:14px"></div>
+  <div class="kpis" id="o-kpis" style="margin-top:14px"></div>
+  <div class="grid" style="margin-top:14px">
+    <div class="card c7"><h3>The nine credit questions</h3><div class="qa" id="o-qa"></div></div>
+    <div class="c5" style="display:grid;gap:14px;align-content:start">
+      <div class="card"><h3>Score pillars (0–100, higher is safer)</h3><div id="o-pillars"></div></div>
+      <div class="card"><h3>Early-warning triggers this year</h3><div id="o-trig"></div></div>
+    </div>
+    <div class="card c12"><h3>CEWIS trajectory: is the credit improving or deteriorating?</h3><div class="fig"><canvas id="ch-trend"></canvas></div><div class="src">Score recomputed for every fiscal year from that year's statements (needs 3 prior years). Bands: ≥75 low, 60–75 moderate, 45–60 elevated, &lt;45 high risk.</div></div>
+  </div>
+</section>
+
+<!-- ============ CREDIT ============ -->
+<section class="view" id="v-credit">
+  <div class="grid">
+    <div class="card c12"><h2 id="cr-head">—</h2><p class="mute small" id="cr-sub" style="margin:0"></p></div>
+    <div class="card c6"><h3>Debt / EBITDA (x): leverage against earnings</h3><div class="fig"><canvas id="ch-lev"></canvas></div><div class="src">Borrowings ÷ operating profit (EBITDA excl. other income). Gross debt: the source does not split out cash.</div></div>
+    <div class="card c6"><h3>Interest cover (EBITDA / interest, x)</h3><div class="fig"><canvas id="ch-icr"></canvas></div><div class="src">Capped at 99x for near debt-free companies. Below 2x is a watch level for lenders.</div></div>
+    <div class="card c6"><h3>Is profit backed by cash? PAT vs CFO vs free cash flow (Rs cr)</h3><div class="fig"><canvas id="ch-cash"></canvas></div><div class="src">CFO = cash from operations; FCF = CFO − capex (Screener definition).</div></div>
+    <div class="card c6"><h3>Cash conversion: CFO / EBITDA (%)</h3><div class="fig"><canvas id="ch-conv"></canvas></div><div class="src">Below 70% means working capital or non-cash income is absorbing reported earnings.</div></div>
+    <div class="card c12"><h3>Debt-service and liquidity ratios by year</h3><div class="scroll" id="cr-table"></div></div>
+  </div>
+</section>
+
+<!-- ============ FORENSIC ============ -->
+<section class="view" id="v-forensic">
+  <div class="grid">
+    <div class="card c7"><h3>Forensic red flags (FY2026)</h3><div id="fo-flags"></div></div>
+    <div class="card c5"><h3>Statistical anomalies vs the company's own 11-year history</h3><div id="fo-anom"></div><div class="src">Robust z-score = (value − median) ÷ (1.4826 × median absolute deviation). Flagged at |z| ≥ 2.5.</div></div>
+    <div class="card c6"><h3>Altman Z''-EM: distress probability</h3><div class="fig"><canvas id="ch-z"></canvas></div><div class="src">Z'' = 3.25 + 6.56·X1 + 3.26·X2 + 6.72·X3 + 1.05·X4. Safe &gt; 5.85, grey 4.35–5.85, distress &lt; 4.35. X1 uses a working-capital proxy (other assets − other liabilities).</div></div>
+    <div class="card c6"><h3>Accrual ratio: (PAT − CFO) / average assets</h3><div class="fig"><canvas id="ch-acc"></canvas></div><div class="src">Positive and rising accruals mean earnings run ahead of cash, a classic earnings-quality warning (Sloan, 1996).</div></div>
+    <div class="card c6"><h3>Beneish M-score (partial): manipulation screen</h3><div id="fo-ben"></div></div>
+    <div class="card c6"><h3>Piotroski F-score: fundamental strength</h3><div id="fo-pio"></div></div>
+  </div>
+</section>
+
+<!-- ============ PEERS ============ -->
+<section class="view" id="v-peers">
+  <div class="grid">
+    <div class="card c12"><h3>Coverage universe: ranked by CEWIS (click a row to open it)</h3><div class="scroll" id="pe-table"></div><div class="src">Benchmark = median of the coverage universe. Steel peers: Tata Steel, JSW Steel. Banks are excluded because lending books need a different framework (capital adequacy, NPAs, NIM).</div></div>
+    <div class="card c7"><h3>CEWIS trend: all companies</h3><div class="fig tall"><canvas id="ch-peertrend"></canvas></div></div>
+    <div class="card c5"><h3>Leverage vs cash quality (FY2026)</h3><div class="fig tall"><canvas id="ch-scatter"></canvas></div><div class="src">Bottom right is safest: high 3-yr cash conversion (CFO ÷ post-tax EBITDA), low Debt/EBITDA.</div></div>
+  </div>
+</section>
+
+<!-- ============ STATEMENTS ============ -->
+<style>
+details.st{border:1px solid var(--line);border-radius:10px;background:var(--panel);margin-bottom:12px}
+details.st summary{padding:12px 16px;cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:10px}
+details.st summary::after{content:"+";color:var(--mute)}details.st[open] summary::after{content:"−"}
+details.st .scroll{padding:0 12px 12px}
+td.lbl{white-space:nowrap;position:sticky;left:0;background:var(--panel)}
+</style>
+<section class="view" id="v-statements">
+  <div class="card" style="margin-bottom:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">
+    <div><h2 id="st-head">—</h2><div class="mute small">Consolidated · Rs crore · fiscal years ending March · TTM to Sep 2026</div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="st-csv">Download CSV</button><button class="btn" id="st-copy">Copy table</button></div>
+  </div>
+  <div id="st-body"></div>
+</section>
+
+<!-- ============ AI ============ -->
+<style>
+.memo{font-size:14.5px;line-height:1.6;max-width:78ch}
+.memo h4{margin:16px 0 6px;font-size:15px}.memo ul{padding-left:20px;margin:6px 0}.memo p{margin:6px 0}
+.memo mark{background:var(--obg);color:inherit;border-bottom:1px dashed var(--o)}
+.memo .ok{border-bottom:1px dotted var(--g)}
+.chat{display:grid;gap:10px;max-height:420px;overflow:auto;padding:4px}
+.msg{padding:10px 12px;border-radius:10px;background:var(--panel2);white-space:pre-wrap}.msg.u{background:transparent;border:1px solid var(--line);justify-self:end;max-width:85%}
+.ask{display:flex;gap:8px;margin-top:10px}.ask input{flex:1;height:44px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);padding:0 12px;font-size:16px}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.presets button{font-size:12.5px;height:32px}
+</style>
+<section class="view" id="v-ai">
+  <div class="grid">
+    <div class="card c7">
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
+        <h3 style="margin:0">AI credit memo</h3>
+        <div style="display:flex;gap:8px"><button class="btn pri" id="ai-gen">Generate memo</button><button class="btn" id="ai-copy">Copy</button></div>
+      </div>
+      <p class="small mute" id="ai-note">Claude drafts a credit memo from the computed metrics only. Every figure it writes is then checked against the engine's numbers.</p>
+      <div id="ai-check"></div>
+      <div class="memo" id="ai-memo"></div>
+    </div>
+    <div class="c5" style="display:grid;gap:14px;align-content:start">
+      <div class="card"><h3>Signal synthesis (rule-based, always on)</h3><div id="ai-syn" class="small"></div></div>
+      <div class="card">
+        <h3>Ask the analyst</h3>
+        <div class="chat" id="chat"></div>
+        <form class="ask" id="askf"><input id="askq" placeholder="e.g. Why is the score falling?" aria-label="Question"><button class="btn pri">Ask</button></form>
+        <div class="presets" id="presets"></div>
+        <div class="src">Claude answers by calling this page's own data functions (metrics, flags, peers), so its numbers come from the engine.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ DATA & METHOD ============ -->
+<section class="view" id="v-data">
+  <div class="grid">
+    <div class="card c6"><h3>Data provenance</h3><div id="da-prov"></div></div>
+    <div class="card c6"><h3>Refresh engine</h3><div id="da-refresh"></div></div>
+    <div class="card c12"><h3>CEWIS methodology: six pillars, 13 inputs</h3><div class="scroll" id="da-method"></div></div>
+    <div class="card c12"><h3>Limitations and how to read the numbers</h3><ul id="da-lim" class="small" style="margin:0;padding-left:18px"></ul></div>
+  </div>
+</section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>/*__ENGINE__*/</script>
+<script>window.SNAPSHOT = /*__DATA__*/;</script>
+<script>
+{
+/* ---------------- state ---------------- */
+const E = window.CreditLens;
+let D = window.SNAPSHOT, R = {}, cur = "TATASTEEL", charts = {}, timer = null, mode = "snapshot", lastOk = D.retrieved_at, failures = 0;
+const ORDER = ["TATASTEEL","JSWSTEEL","RELIANCE","ADANIENT","LT","INFY"];
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const inr = (x, d = 0) => x == null || !isFinite(x) ? "—" : (+x).toLocaleString("en-IN", { maximumFractionDigits: d, minimumFractionDigits: d });
+const cr = (x) => x == null ? "—" : "₹" + inr(x) + " cr";
+const pct = (x, d = 1) => x == null || !isFinite(x) ? "—" : (x * 100).toFixed(d) + "%";
+const xx = (x, d = 1) => x == null || !isFinite(x) ? "—" : x >= E.CAP ? "n.m." : x.toFixed(d) + "x";
+const colorOf = (s) => s == null ? "grey" : s >= 75 ? "green" : s >= 60 ? "yellow" : s >= 45 ? "orange" : "red";
+const labelOf = (s) => ({ green:"Low risk", yellow:"Moderate", orange:"Elevated", red:"High risk", grey:"n/a" })[colorOf(s)];
+const css = (v) => getComputedStyle(document.body).getPropertyValue(v).trim();
+const sym = (s) => ORDER.indexOf(s) >= 0 ? ORDER.indexOf(s) + 1 : (Object.keys(D.companies).indexOf(s) % 6) + 1;
+const yrs = () => D.years.map((y) => "FY" + y.slice(4));
+try { const s = localStorage.getItem("cl-skin"); if (s) document.body.dataset.skin = s; const c = localStorage.getItem("cl-co"); if (c) cur = c; } catch (e) {}
+
+function analyseAll() { R = {}; for (const [s, co] of Object.entries(D.companies)) R[s] = E.analyse(co, D.years); if (!R[cur]) cur = Object.keys(R)[0]; }
+
+/* ---------------- charts ---------------- */
+function chart(id, cfg) {
+  if (charts[id]) charts[id].destroy();
+  const ink = css("--mute"), grid = css("--line");
+  Chart.defaults.font.family = "IBM Plex Sans"; Chart.defaults.color = ink;
+  cfg.options = Object.assign({ responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+    plugins: { legend: { display: cfg.data.datasets.length > 1, labels: { boxWidth: 10, boxHeight: 10, usePointStyle: true } }, tooltip: { backgroundColor: css("--panel2"), titleColor: css("--ink"), bodyColor: css("--ink"), borderColor: grid, borderWidth: 1, padding: 10 } },
+    scales: { x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true } }, y: { grid: { color: grid }, border: { display: false } } } }, cfg.options || {});
+  charts[id] = new Chart($(id), cfg);
+}
+const line = (label, data, color, extra = {}) => Object.assign({ label, data, borderColor: color, backgroundColor: color, borderWidth: 2, pointRadius: 3, pointHoverRadius: 5, tension: 0.25, spanGaps: true }, extra);
+const ref = (label, v, n, color) => ({ label, data: Array(n).fill(v), borderColor: color, borderWidth: 1, borderDash: [5, 4], pointRadius: 0, pointHoverRadius: 0, fill: false });
+
+/* ---------------- render: overview ---------------- */
+function dial(score) {
+  const c = colorOf(score), col = css("--" + { green:"g", yellow:"y", orange:"o", red:"r", grey:"mute" }[c]);
+  const a = Math.max(0, Math.min(100, score)) / 100, R0 = 62, L = 2 * Math.PI * R0 * 0.75;
+  return `<svg viewBox="0 0 150 150" role="img" aria-label="CEWIS ${score.toFixed(0)} of 100"><g transform="rotate(135 75 75)">
+  <circle cx="75" cy="75" r="${R0}" fill="none" stroke="${css("--panel2")}" stroke-width="12" stroke-dasharray="${L} 999" stroke-linecap="round"/>
+  <circle cx="75" cy="75" r="${R0}" fill="none" stroke="${col}" stroke-width="12" stroke-dasharray="${L * a} 999" stroke-linecap="round"/></g></svg>
+  <b>${score.toFixed(0)}<small>of 100</small></b>`;
+}
+function renderOverview() {
+  const co = D.companies[cur], r = R[cur], L = r.latest, S = L.score, m = L.m, a = co.annual, i = L.i, mk = co.market, live = co.market_live;
+  $("o-name").textContent = co.name; $("o-tick").textContent = `NSE: ${co.nse}`;
+  $("o-sector").textContent = `${co.sector} · ${co.industry}`;
+  const price = live?.price ?? mk.price, chg = live?.chg_pct ?? mk.chg_pct, debtNow = co.interim_bs?.borrowings ?? a.borrowings[i];
+  const ev = mk.mcap + debtNow, ebitdaTTM = co.ttm?.ebitda ?? a.ebitda[i];
+  const pos = (price - mk.low52) / (mk.high52 - mk.low52);
+  const cells = [
+    ["Share price", "₹" + inr(price, price < 1000 ? 1 : 0), chg == null ? "Daily change: not in snapshot" : `<span style="color:var(--${chg >= 0 ? "g" : "r"})">${chg >= 0 ? "▲" : "▼"} ${Math.abs(chg).toFixed(2)}% today</span>`],
+    ["Market cap", cr(mk.mcap), ""],
+    ["EV (gross debt)", cr(ev), "M-cap + Sep-26 borrowings"],
+    ["P/E", mk.pe.toFixed(1) + "x", ""], ["P/B", (price / mk.book_value).toFixed(2) + "x", "Book ₹" + inr(mk.book_value, 1)],
+    ["EV / EBITDA", (ev / ebitdaTTM).toFixed(1) + "x", "TTM EBITDA"],
+    ["52-week range", `₹${inr(mk.low52)}–${inr(mk.high52)}`, `<div class="range"><i style="left:calc(${Math.max(0, Math.min(1, pos)) * 100}% - 1px)"></i></div>`],
+  ];
+  $("o-mkt").innerHTML = cells.map(([k, v, s]) => `<div><span>${k}</span><b>${v}</b><span>${s}</span></div>`).join("");
+  $("o-mktsrc").textContent = live ? `Market data: ${live.provider}, ${live.delayed ? "delayed" : "live"} quote at ${live.ts}. Financials: ${D.source_name}.` : `Market data: ${D.price_as_of}; end-of-day snapshot, not live. Financials: consolidated, FY2026 annual + TTM to Sep 2026. Source: ${D.source_name}.`;
+  $("o-dial").innerHTML = dial(S.total);
+  const rec = r.recommendation;
+  $("o-action").textContent = rec.action; $("o-action").style.color = css("--" + { green:"g", yellow:"y", orange:"o", red:"r" }[rec.color]);
+  $("o-band").innerHTML = `<span class="chip ${rec.color}">${rec.label}</span> <span class="small mute">CEWIS ${S.total.toFixed(1)} · FY2026 · ${L.flags.length} red flags · ${L.triggers.length} triggers</span>`;
+  $("o-detail").textContent = rec.detail;
+  $("o-over").textContent = rec.overrides.join(" · ");
+  const pr = Object.entries(S.pillars).sort((x, y) => x[1] - y[1]);
+  const why = [`Weakest: ${PNAMES[pr[0][0]]} ${pr[0][1].toFixed(0)}/100, ${PNAMES[pr[1][0]]} ${pr[1][1].toFixed(0)}/100`, `Strongest: ${PNAMES[pr[5][0]]} ${pr[5][1].toFixed(0)}/100`];
+  if (L.flags[0]) why.push(`Top flag: ${L.flags.slice().sort((x, y) => y.weight - x.weight)[0].title}`);
+  if (L.triggers[0]) why.push(`Trigger: ${L.triggers[0]}`);
+  $("o-why").innerHTML = why.map((w) => `<li>${esc(w)}</li>`).join("");
+  const fl = { Low: "green", Moderate: "yellow", Elevated: "orange", High: "red" }[S.forensicLevel];
+  const sc = [
+    ["Financial Health Score", S.health, "Debt service, distress and operating pillars"],
+    ["Credit Early-Warning Score", S.total, "CEWIS composite, all six pillars"],
+    ["Earnings Quality Score", S.earningsQuality, "Cash conversion, accruals, Beneish"],
+  ];
+  $("o-scores").innerHTML = sc.map(([k, v, s]) => `<div class="score"><span class="small mute">${k}</span><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="v">${v.toFixed(0)}</span><span class="chip ${colorOf(v)}">${labelOf(v)}</span></div><div class="meter"><i style="width:${v}%;background:var(--${{ green:"g", yellow:"y", orange:"o", red:"r" }[colorOf(v)]})"></i></div><span class="small mute">${s}</span></div>`).join("")
+    + `<div class="score"><span class="small mute">Forensic Risk Indicator</span><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="v">${S.flagPoints}</span><span class="chip ${fl}">${S.forensicLevel}</span></div><div class="meter"><i style="width:${Math.min(100, S.flagPoints * 10)}%;background:var(--${{ green:"g", yellow:"y", orange:"o", red:"r" }[fl]})"></i></div><span class="small mute">Weighted red-flag points (${L.flags.length} flags)</span></div>`
+    + `<div class="score"><span class="small mute">Overall risk classification</span><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="v" style="font-size:20px">${rec.label}</span></div><div class="meter"><i style="width:100%;background:var(--${{ green:"g", yellow:"y", orange:"o", red:"r" }[rec.color]})"></i></div><span class="small mute">Altman Z'' ${m.z.toFixed(2)} (${m.zZone}) · Piotroski ${L.piotroski.score}/9</span></div>`;
+  const t = co.ttm || {};
+  const k = [
+    ["Revenue", a.sales[i], t.sales, a.sales[i] / a.sales[i - 1] - 1], ["EBITDA", a.ebitda[i], t.ebitda, a.ebitda[i] / a.ebitda[i - 1] - 1],
+    ["PAT", a.net_profit[i], t.net_profit, a.net_profit[i - 1] > 0 ? a.net_profit[i] / a.net_profit[i - 1] - 1 : null],
+    ["Total debt", a.borrowings[i], co.interim_bs?.borrowings, a.borrowings[i] / a.borrowings[i - 1] - 1, "Sep-26"],
+    ["Cash & equivalents", null, null, null], ["Free cash flow", a.fcf[i], null, null],
+  ];
+  $("o-kpis").innerHTML = k.map(([n, v, tt, g, tl]) => `<div class="kpi"><span>${n} · FY26</span><b>${v == null ? "—" : cr(v)}</b><em>${n.startsWith("Cash") ? "Not split out by source; live pipeline adds it" : (g == null ? "" : `${g >= 0 ? "+" : ""}${pct(g)} YoY`) + (tt != null ? ` · ${tl || "TTM"} ${cr(tt)}` : "")}</em></div>`).join("");
+  renderQA(); renderPillars(); renderTrig();
+  const yl = yrs(), sc2 = r.scores.map((s) => (s ? +s.total.toFixed(1) : null));
+  chart("ch-trend", { type: "line", data: { labels: yl, datasets: [line("CEWIS", sc2, css("--acc"), { borderWidth: 2.5, pointRadius: 4 }), ref("Low-risk line (75)", 75, yl.length, css("--g")), ref("High-risk line (45)", 45, yl.length, css("--r"))] }, options: { scales: { y: { min: 0, max: 100, grid: { color: css("--line") } } } } });
+}
+function qaRow(q, verdict, color, why) { return `<div><div><b>${q}</b><p>${why}</p></div><div><span class="chip ${color}">${verdict}</span></div></div>`; }
+function renderQA() {
+  const r = R[cur], L = r.latest, m = L.m, a = D.companies[cur].annual, i = L.i, S = L.score, p2 = r.metrics[i - 2];
+  const cfo3 = a.cfo[i] + a.cfo[i - 1] + a.cfo[i - 2], np3 = a.net_profit[i] + a.net_profit[i - 1] + a.net_profit[i - 2];
+  const payback = a.cfo[i] > 0 ? a.borrowings[i] / a.cfo[i] : null;
+  const sg = a.sales[i] / a.sales[i - 1] - 1, rec = (m.debtorDays && r.metrics[i - 1].debtorDays) ? (m.debtorDays / r.metrics[i - 1].debtorDays) * (1 + sg) - 1 : null;
+  const ben = L.beneish, prev = r.scores[i - 1];
+  const rows = [
+    qaRow("Is this company financially healthy?", labelOf(S.health), colorOf(S.health), `Health score ${S.health.toFixed(0)}/100; Altman Z'' ${m.z.toFixed(2)} (${m.zZone}); core ROCE ${pct(m.roce)}.`),
+    qaRow("Is reported profit supported by cash flow?", cfo3 >= np3 ? "Yes" : "No", cfo3 >= np3 ? "green" : "red", `3-yr CFO ${cr(cfo3)} vs 3-yr PAT ${cr(np3)}; FY26 CFO/EBITDA ${pct(m.cfoEbitda, 0)}.`),
+    qaRow("Does it generate enough cash to service debt?", m.icr >= 4 && m.cfoDebt >= 0.2 ? "Comfortable" : m.icr >= 2.5 ? "Adequate" : "Stretched", m.icr >= 4 && m.cfoDebt >= 0.2 ? "green" : m.icr >= 2.5 ? "yellow" : "red", `EBITDA/interest ${xx(m.icr)}; CFO/debt ${pct(m.cfoDebt, 0)}; debt repayable from ${payback ? payback.toFixed(1) + " yrs" : "n/a"} of FY26 CFO.`),
+    qaRow("Is leverage increasing?", m.debtEbitda > p2.debtEbitda + 0.25 ? "Rising" : m.debtEbitda < p2.debtEbitda - 0.25 ? "Falling" : "Stable", m.debtEbitda > p2.debtEbitda + 0.25 ? "orange" : "green", `Debt/EBITDA ${xx(p2.debtEbitda, 2)} (FY24) → ${xx(m.debtEbitda, 2)} (FY26); D/E ${m.de.toFixed(2)}.`),
+    qaRow("Are receivables growing faster than revenue?", rec == null ? "n/a" : rec > sg + 0.05 ? "Yes" : "No", rec == null ? "grey" : rec > sg + 0.05 ? "orange" : "green", rec == null ? "Debtor days not reported." : `Implied receivables growth ${pct(rec)} vs revenue ${pct(sg)}; debtor days ${r.metrics[i - 1].debtorDays} → ${m.debtorDays}.`),
+    qaRow("Are there signs of earnings manipulation?", ben.zone === "Unlikely" && m.accruals < 0.05 ? "Not indicated" : ben.zone === "Likely manipulator" ? "Indicated" : "Watch", ben.zone === "Unlikely" && m.accruals < 0.05 ? "green" : ben.zone === "Likely manipulator" ? "red" : "yellow", `Partial Beneish M ${ben.m.toFixed(2)} (${ben.zone}); accrual ratio ${pct(m.accruals)}.`),
+    qaRow("Is the financial position deteriorating?", !prev ? "n/a" : S.total < prev.total - 5 ? "Yes" : S.total > prev.total + 5 ? "Improving" : "Stable", !prev ? "grey" : S.total < prev.total - 5 ? "red" : "green", prev ? `CEWIS ${prev.total.toFixed(0)} (FY25) → ${S.total.toFixed(0)} (FY26); ${L.triggers.length} early-warning triggers.` : ""),
+    qaRow("What are the key red flags?", L.flags.length ? `${L.flags.length} flag${L.flags.length > 1 ? "s" : ""}` : "None", L.flags.length ? (S.flagPoints >= 5 ? "red" : "orange") : "green", L.flags.length ? L.flags.slice(0, 3).map((f) => esc(f.title)).join("; ") + (L.flags.length > 3 ? "…" : "") : "No forensic tests tripped in FY2026."),
+    qaRow("Approve, reject, reduce or monitor?", r.recommendation.action, r.recommendation.color, esc(r.recommendation.detail)),
+  ];
+  $("o-qa").innerHTML = rows.join("");
+}
+const PNAMES = { debtService: "Debt-service capacity", cashQuality: "Cash-earnings quality", leverageTrend: "Leverage trajectory", distress: "Distress & returns", forensic: "Forensic integrity", operating: "Operating resilience" };
+function renderPillars() {
+  const P = R[cur].latest.score.pillars;
+  $("o-pillars").innerHTML = Object.keys(E.WEIGHTS).map((k) => { const v = P[k] ?? 0, c = { green:"g", yellow:"y", orange:"o", red:"r" }[colorOf(v)];
+    return `<div class="pill"><span>${PNAMES[k]} <span class="mute">${E.WEIGHTS[k]}%</span></span><div class="meter"><i style="width:${v}%;background:var(--${c})"></i></div><b class="num">${v.toFixed(0)}</b></div>`; }).join("");
+}
+function renderTrig() {
+  const t = R[cur].latest.triggers;
+  $("o-trig").innerHTML = t.length ? `<ul class="trig">${t.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="small mute" style="margin:0">No early-warning trigger fired between FY2025 and FY2026.</p>`;
+}
+
+/* ---------------- render: credit ---------------- */
+function renderCredit() {
+  const co = D.companies[cur], r = R[cur], a = co.annual, M = r.metrics, yl = yrs(), m = r.latest.m;
+  $("cr-head").textContent = `${co.name}: debt/EBITDA ${xx(m.debtEbitda, 2)}, interest cover ${xx(m.icr)}, CFO/EBITDA ${pct(m.cfoEbitda, 0)}`;
+  $("cr-sub").textContent = `Twelve fiscal years of consolidated data (FY2015–FY2026). Peer median Debt/EBITDA: ${xx(E.median(Object.values(R).map((x) => x.latest.m.debtEbitda)), 2)}.`;
+  const c1 = css("--s" + sym(cur));
+  chart("ch-lev", { type: "line", data: { labels: yl, datasets: [line("Debt/EBITDA", M.map((x) => x.debtEbitda >= E.CAP ? null : +x.debtEbitda.toFixed(2)), c1), ref("Watch level 3.5x", 3.5, yl.length, css("--o"))] } });
+  chart("ch-icr", { type: "line", data: { labels: yl, datasets: [line("Interest cover", M.map((x) => +Math.min(x.icr, 40).toFixed(1)), c1), ref("Watch level 2x", 2, yl.length, css("--r"))] }, options: { plugins: { tooltip: { callbacks: { label: (c) => ` Interest cover: ${c.raw >= 40 ? "≥40x (capped for display)" : c.raw + "x"}` } } } } });
+  chart("ch-cash", { type: "bar", data: { labels: yl, datasets: [
+    { label: "PAT", data: a.net_profit, backgroundColor: css("--s1"), borderRadius: 3 }, { label: "CFO", data: a.cfo, backgroundColor: css("--s3"), borderRadius: 3 }, { label: "FCF", data: a.fcf, backgroundColor: css("--s2"), borderRadius: 3 }] },
+    options: { plugins: { tooltip: { callbacks: { label: (c) => ` ${c.dataset.label}: ₹${inr(c.raw)} cr` } } }, scales: { y: { ticks: { callback: (v) => inr(v) } } } } });
+  chart("ch-conv", { type: "bar", data: { labels: yl, datasets: [{ label: "CFO/EBITDA", data: M.map((x) => x.cfoEbitda == null ? null : +(x.cfoEbitda * 100).toFixed(0)), backgroundColor: M.map((x) => x.cfoEbitda < 0.7 ? css("--o") : c1), borderRadius: 3 }] }, options: { plugins: { tooltip: { callbacks: { label: (c) => ` CFO/EBITDA: ${c.raw}%` } } } } });
+  const rows = [["EBITDA / interest (x)", (x) => xx(x.icr)], ["EBIT / interest (x)", (x) => xx(x.ebitIcr)], ["Debt / EBITDA (x)", (x) => xx(x.debtEbitda, 2)], ["Debt / equity (x)", (x) => x.de.toFixed(2)], ["CFO / debt", (x) => x.cfoDebt >= 9 ? "n.m." : pct(x.cfoDebt, 0)], ["CFO / EBITDA", (x) => pct(x.cfoEbitda, 0)], ["Core ROCE", (x) => pct(x.roce)], ["Cost of debt", (x) => pct(x.costOfDebt)], ["ROCE − cost of debt (pp)", (x) => x.spread == null ? "—" : (x.spread * 100).toFixed(1)], ["Operating margin", (x) => pct(x.opm)], ["Liquidity proxy (OA/OL, x)", (x) => x.currentProxy.toFixed(2)]];
+  $("cr-table").innerHTML = `<table><thead><tr><th>Ratio</th>${yl.slice(3).map((y) => `<th class="num">${y}</th>`).join("")}</tr></thead><tbody>${rows.map(([n, f]) => `<tr><td class="lbl">${n}</td>${M.slice(3).map((x) => `<td class="num">${f(x)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+}
+
+/* ---------------- render: forensic ---------------- */
+function renderForensic() {
+  const r = R[cur], L = r.latest, M = r.metrics, yl = yrs();
+  $("fo-flags").innerHTML = L.flags.length ? `<table class="stack"><thead><tr><th>Test</th><th>Severity</th><th>Evidence</th></tr></thead><tbody>${L.flags.map((f) => `<tr><td><b>${esc(f.title)}</b> <span class="mute small">${f.id}</span></td><td><span class="chip ${f.weight >= 2 ? "red" : "orange"}">${f.severity}</span></td><td class="small">${esc(f.evidence)}</td></tr>`).join("")}</tbody></table>`
+    : `<p class="mute">None of the 14 forensic tests tripped in FY2026.</p>`;
+  $("fo-flags").innerHTML += `<div class="src">Tests: profit vs cash, cash burn, debt vs earnings growth, receivables, inventory, other-income reliance, CWIP lock-up, tax-rate anomaly, dilution, depreciation slowdown, accruals, interest-cover slide, Beneish screen, margin/cash divergence.</div>`;
+  $("fo-anom").innerHTML = L.anomalies.length ? `<table><thead><tr><th>Metric</th><th class="num">FY26</th><th class="num">11-yr median</th><th class="num">z</th></tr></thead><tbody>${L.anomalies.map((x) => { const f = ["opm","cfoEbitda","accruals","otherIncShare","roce","cwipShare"].includes(x.key) ? (v) => pct(v) : x.key.includes("Days") ? (v) => v.toFixed(0) : (v) => v.toFixed(2);
+    return `<tr><td>${x.label} <span class="chip ${x.adverse ? "orange" : "green"}">${x.adverse ? "Adverse" : "Favourable"}</span></td><td class="num">${f(x.value)}</td><td class="num">${f(x.median)}</td><td class="num">${x.z.toFixed(1)}</td></tr>`; }).join("")}</tbody></table>`
+    : `<p class="mute">No FY2026 metric sits more than 2.5 robust standard deviations from its own history.</p>`;
+  chart("ch-z", { type: "line", data: { labels: yl, datasets: [line("Z''-EM", M.map((x) => +x.z.toFixed(2)), css("--s" + sym(cur))), ref("Safe (5.85)", 5.85, yl.length, css("--g")), ref("Distress (4.35)", 4.35, yl.length, css("--r"))] } });
+  chart("ch-acc", { type: "bar", data: { labels: yl, datasets: [{ label: "Accrual ratio", data: M.map((x) => x.accruals == null ? null : +(x.accruals * 100).toFixed(1)), backgroundColor: M.map((x) => x.accruals > 0.05 ? css("--r") : x.accruals > 0 ? css("--o") : css("--s3")), borderRadius: 3 }] }, options: { plugins: { tooltip: { callbacks: { label: (c) => ` Accruals: ${c.raw}% of assets` } } } } });
+  const B = L.beneish, th = { DSRI: 1.465, GMI: 1.193, AQI: 1.254, SGI: 1.607, DEPI: 1.077, SGAI: 1.041, LVGI: 1.111, TATA: 0.031 };
+  const note = { DSRI: "Debtor days ratio", GMI: "Proxy: operating margin", AQI: "Not available: held at 1", SGI: "Sales growth", DEPI: "Depreciation rate", SGAI: "Not available: held at 1", LVGI: "Leverage index", TATA: "Total accruals / assets" };
+  $("fo-ben").innerHTML = `<div style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap"><span style="font-size:26px;font-weight:700">${B.m.toFixed(2)}</span><span class="chip ${B.zone === "Unlikely" ? "green" : B.zone === "Watch" ? "yellow" : "red"}">${B.zone}</span><span class="small mute">Flag above −1.78; watch above −2.22</span></div>
+  <table style="margin-top:8px"><thead><tr><th>Index</th><th class="num">FY26</th><th class="num">Manipulator mean</th><th>Note</th></tr></thead><tbody>${Object.entries(B.parts).map(([k, v]) => `<tr><td>${k}</td><td class="num" style="color:${k !== "AQI" && k !== "SGAI" && v > th[k] ? "var(--o)" : "inherit"}">${v.toFixed(3)}</td><td class="num mute">${th[k]}</td><td class="small mute">${note[k]}</td></tr>`).join("")}</tbody></table>
+  <div class="src">Five of eight indices computed from source data; GMI uses operating margin; AQI and SGAI need line items the source does not split, so they are neutral. Read as a screen, not a verdict.</div>`;
+  const P = L.piotroski;
+  $("fo-pio").innerHTML = `<div style="display:flex;gap:10px;align-items:baseline"><span style="font-size:26px;font-weight:700">${P.score}/9</span><span class="chip ${P.score >= 7 ? "green" : P.score >= 4 ? "yellow" : "red"}">${P.score >= 7 ? "Strong" : P.score >= 4 ? "Average" : "Weak"}</span></div>
+  <table style="margin-top:8px"><tbody>${P.tests.map((t) => `<tr><td>${t.name}</td><td class="num"><span class="chip ${t.pass ? "green" : "red"}">${t.pass ? "Pass" : "Fail"}</span></td></tr>`).join("")}</tbody></table>
+  <div class="src">Liquidity uses other assets ÷ other liabilities as a current-ratio proxy; margin uses operating margin.</div>`;
+}
+
+/* ---------------- render: peers ---------------- */
+let sortKey = "cewis", sortDir = -1;
+function renderPeers() {
+  const cols = [["name","Company"],["cewis","CEWIS"],["band","Risk"],["de","Debt/EBITDA"],["icr","Int. cover"],["cfo3","Cash conv. 3y"],["roce","Core ROCE"],["z","Z''"],["m","Beneish M"],["f","Piotroski"],["flags","Flags"]];
+  const rows = Object.entries(R).map(([s, r]) => { const L = r.latest, S = L.score; return { s, name: D.companies[s].name, cewis: S.total, band: S.total, de: L.m.debtEbitda, icr: L.m.icr, cfo3: S.inputs.cfoEbitda3, roce: L.m.roce, z: L.m.z, m: L.beneish.m, f: L.piotroski.score, flags: S.flagPoints }; });
+  const med = {}; for (const [k] of cols.slice(1)) med[k] = E.median(rows.map((x) => x[k]));
+  rows.sort((p, q) => (sortKey === "name" ? p.name.localeCompare(q.name) : (p[sortKey] - q[sortKey])) * sortDir);
+  const fmt = { cewis: (v) => v.toFixed(1), band: (v) => `<span class="chip ${colorOf(v)}">${labelOf(v)}</span>`, de: (v) => xx(v, 2), icr: (v) => xx(v), cfo3: (v) => pct(v, 0), roce: (v) => pct(v), z: (v) => v.toFixed(2), m: (v) => v.toFixed(2), f: (v) => v + "/9", flags: (v) => v };
+  $("pe-table").innerHTML = `<table><thead><tr>${cols.map(([k, n]) => `<th class="${k === "name" ? "" : "num"}"><button class="btn" style="height:30px;padding:0 8px;border:0;background:none;color:var(--mute)" data-sort="${k}">${n}${sortKey === k ? (sortDir < 0 ? " ↓" : " ↑") : ""}</button></th>`).join("")}</tr></thead><tbody>
+  ${rows.map((x) => `<tr data-co="${x.s}" style="cursor:pointer;${x.s === cur ? "background:var(--panel2)" : ""}"><td><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--s${sym(x.s)});margin-right:6px"></i>${esc(x.name)}</td>${cols.slice(1).map(([k]) => `<td class="num">${fmt[k](x[k])}</td>`).join("")}</tr>`).join("")}
+  <tr style="font-weight:600"><td>Universe median</td>${cols.slice(1).map(([k]) => `<td class="num">${k === "band" ? "" : fmt[k](med[k])}</td>`).join("")}</tr></tbody></table>`;
+  const yl = yrs();
+  chart("ch-peertrend", { type: "line", data: { labels: yl, datasets: Object.keys(R).map((s) => line(D.companies[s].name.replace(" Ltd", ""), R[s].scores.map((x) => (x ? +x.total.toFixed(1) : null)), css("--s" + sym(s)), { borderWidth: s === cur ? 3.5 : 1.8, pointRadius: s === cur ? 3 : 0 })) }, options: { scales: { y: { min: 0, max: 100, grid: { color: css("--line") } } } } });
+  chart("ch-scatter", { type: "scatter", data: { datasets: Object.keys(R).map((s) => ({ label: D.companies[s].name.replace(" Ltd", ""), data: [{ x: +(R[s].latest.score.inputs.cfoEbitda3 * 100).toFixed(0), y: +Math.min(R[s].latest.m.debtEbitda, 10).toFixed(2) }], backgroundColor: css("--s" + sym(s)), pointRadius: s === cur ? 10 : 7, pointBorderColor: css("--panel"), pointBorderWidth: 2 })) },
+    options: { interaction: { mode: "nearest", intersect: true }, plugins: { tooltip: { callbacks: { label: (c) => ` ${c.dataset.label}: CFO/EBITDA ${c.raw.x}%, Debt/EBITDA ${c.raw.y}x` } } },
+      scales: { x: { title: { display: true, text: "3-yr CFO / post-tax EBITDA (%)" }, grid: { color: css("--line") } }, y: { title: { display: true, text: "Debt / EBITDA (x)" }, min: 0 } } } });
+}
+
+/* ---------------- render: statements ---------------- */
+const ST = [
+  ["Profit & loss", [["sales","Revenue"],["expenses","Operating expenses"],["ebitda","EBITDA (operating profit)"],["other_income","Other income"],["interest","Interest"],["depreciation","Depreciation"],["pbt","Profit before tax"],["tax_pct","Tax rate %"],["net_profit","Net profit (PAT)"],["eps","EPS (Rs)"],["payout_pct","Dividend payout %"]], "ttm"],
+  ["Balance sheet", [["equity_capital","Equity capital"],["reserves","Reserves"],["borrowings","Borrowings"],["other_liabilities","Other liabilities"],["total_liabilities","Total liabilities"],["fixed_assets","Fixed assets"],["cwip","Capital WIP"],["investments","Investments"],["other_assets","Other assets"],["total_assets","Total assets"]], "interim_bs"],
+  ["Cash flow", [["cfo","Cash from operations"],["cfi","Cash from investing"],["cff","Cash from financing"],["net_cash_flow","Net cash flow"],["fcf","Free cash flow"]], null],
+  ["Efficiency (days)", [["debtor_days","Debtor days"],["inventory_days","Inventory days"],["payable_days","Payable days"],["ccc","Cash conversion cycle"],["wc_days","Working-capital days"],["roce_src","ROCE % (as published)"]], null],
+];
+function stRows() {
+  const co = D.companies[cur], out = [];
+  for (const [title, rows, extra] of ST) for (const [k, n] of rows) out.push([title, n, ...co.annual[k], extra ? (co[extra]?.[k] ?? "") : ""]);
+  return out;
+}
+function renderStatements() {
+  const co = D.companies[cur], yl = yrs();
+  $("st-head").textContent = co.name + ": financial statements";
+  $("st-body").innerHTML = ST.map(([title, rows, extra], idx) => `<details class="st" ${idx === 0 ? "open" : ""}><summary>${title}</summary><div class="scroll"><table><thead><tr><th>Rs crore</th>${yl.map((y) => `<th class="num">${y}</th>`).join("")}${extra ? `<th class="num">${extra === "ttm" ? "TTM" : "Sep-26"}</th>` : ""}</tr></thead><tbody>
+  ${rows.map(([k, n]) => `<tr><td class="lbl">${n}</td>${co.annual[k].map((v) => `<td class="num">${v == null ? "—" : inr(v, k === "eps" ? 2 : 0)}</td>`).join("")}${extra ? `<td class="num">${co[extra]?.[k] == null ? "—" : inr(co[extra][k], k === "eps" ? 2 : 0)}</td>` : ""}</tr>`).join("")}</tbody></table></div></details>`).join("")
+    + `<div class="src">Source: <a href="${esc(co.url)}" style="color:var(--acc)">${esc(co.url)}</a> · retrieved ${esc(D.retrieved_at)}. Every year passed five accounting-identity checks (P&L build-up, assets = liabilities, cash-flow sum).</div>`;
+}
+function toCSV() { const h = ["Statement", "Line item", ...D.years, "Latest (TTM / Sep-26)"]; return [h, ...stRows()].map((r) => r.map((c) => /[",]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : c).join(",")).join("\n"); }
+
+/* ---------------- AI analyst ---------------- */
+let sample = null, memoText = "";
+function context(s = cur) {
+  const co = D.companies[s], r = R[s], L = r.latest, a = co.annual, i = L.i, S = L.score, m = L.m;
+  const last5 = (k) => Object.fromEntries(D.years.slice(-5).map((y, j) => [y, a[k][a[k].length - 5 + j]]));
+  const rd = (x, d = 3) => x == null || !isFinite(x) ? null : +x.toFixed(d);
+  return {
+    company: co.name, symbol: s, sector: co.sector, industry: co.industry, units: "Rs crore; ratios as decimals (0.25 = 25%)", latest_year: "FY2026 (year to 31 Mar 2026)",
+    market: { price: co.market.price, market_cap: co.market.mcap, pe: co.market.pe, price_date: D.price_as_of },
+    statements_last5: { revenue: last5("sales"), ebitda: last5("ebitda"), net_profit: last5("net_profit"), cfo: last5("cfo"), fcf: last5("fcf"), borrowings: last5("borrowings"), interest: last5("interest"), other_income: last5("other_income") },
+    ratios_fy2026: { ebitda_interest_cover: rd(m.icr, 2), debt_to_ebitda: rd(m.debtEbitda, 2), debt_to_equity: rd(m.de, 2), cfo_to_debt: rd(m.cfoDebt), cfo_to_ebitda: rd(m.cfoEbitda), accrual_ratio: rd(m.accruals), core_roce: rd(m.roce), cost_of_debt: rd(m.costOfDebt), operating_margin: rd(m.opm), other_income_share_of_pbt: rd(m.otherIncShare), altman_z_em: rd(m.z, 2), altman_zone: m.zZone, debtor_days: m.debtorDays, inventory_days: m.inventoryDays },
+    ratios_fy2024: { debt_to_ebitda: rd(r.metrics[i - 2].debtEbitda, 2), ebitda_interest_cover: rd(r.metrics[i - 2].icr, 2), cfo_to_ebitda: rd(r.metrics[i - 2].cfoEbitda) },
+    scores: { cewis: rd(S.total, 1), band: S.band.label, recommendation: r.recommendation.action, recommendation_detail: r.recommendation.detail, overrides: r.recommendation.overrides, pillars: Object.fromEntries(Object.entries(S.pillars).map(([k, v]) => [k, rd(v, 1)])), financial_health: rd(S.health, 1), earnings_quality: rd(S.earningsQuality, 1), forensic_level: S.forensicLevel, forensic_points: S.flagPoints, beneish_partial_m: rd(L.beneish.m, 2), beneish_zone: L.beneish.zone, piotroski: L.piotroski.score, cewis_by_year: Object.fromEntries(r.scores.map((x, j) => [D.years[j], x ? rd(x.total, 1) : null]).filter((x) => x[1] != null)) },
+    red_flags: L.flags.map((f) => ({ test: f.title, severity: f.severity, evidence: f.evidence })),
+    early_warning_triggers: L.triggers,
+    anomalies_vs_own_history: L.anomalies.map((x) => ({ metric: x.label, value: rd(x.value), median: rd(x.median), z: rd(x.z, 1), adverse: x.adverse })),
+    peer_medians_fy2026: { cewis: rd(E.median(Object.values(R).map((x) => x.latest.score.total)), 1), debt_to_ebitda: rd(E.median(Object.values(R).map((x) => x.latest.m.debtEbitda)), 2), cash_conversion_3y_cfo_to_posttax_ebitda: rd(E.median(Object.values(R).map((x) => x.latest.score.inputs.cfoEbitda3))), core_roce: rd(E.median(Object.values(R).map((x) => x.latest.m.roce))) },
+    data_limits: "Gross debt only (cash not split out by source); Beneish partial (AQI, SGAI neutral; GMI via operating margin); Z'' working capital proxied by other assets minus other liabilities.",
+  };
+}
+const SYS = `You are a senior credit analyst at an Indian bank writing for a credit committee. Use ONLY the JSON data provided; never introduce outside figures, events or news. Every number you write must appear in the data (you may convert decimals to percentages, e.g. 0.253 -> 25.3%, and round). If the data cannot answer something, say so. Separate facts from your interpretation. Rs figures are in crore.`;
+function memoPrompt() {
+  return `${SYS}\n\nWrite a credit memo of 350–450 words with these sections, using "## " headings and "- " bullets:\n## Recommendation (one line: the action and the risk band, then one sentence why)\n## Repayment capacity\n## Earnings and cash-flow quality\n## Leverage trajectory\n## Forensic and early-warning signals\n## Conditions and monitoring (3–5 specific covenants or triggers with numeric thresholds derived from the data)\n## What the data cannot tell us\n\nDATA:\n${JSON.stringify(context())}`;
+}
+function numbersIn(obj, out = []) {
+  if (obj == null) return out;
+  if (typeof obj === "number") { out.push(obj); if (Math.abs(obj) <= 5) out.push(obj * 100); return out; }
+  if (typeof obj === "string") { (obj.match(/-?\d[\d,]*\.?\d*/g) || []).forEach((t) => { const v = parseFloat(t.replace(/,/g, "")); if (isFinite(v)) out.push(v); }); return out; }
+  if (typeof obj === "object") { for (const [k, v] of Object.entries(obj)) { numbersIn(k, out); numbersIn(v, out); } }
+  return out;
+}
+function factCheck(text, ctx) {
+  const pool = numbersIn(ctx), found = [];
+  const re = /(?:₹|Rs\.?\s?)?-?\d[\d,]*(?:\.\d+)?\s?(?:%|x|cr\b|crore)?/g;
+  let mm;
+  while ((mm = re.exec(text))) {
+    const tok = mm[0].trim(), raw = tok.replace(/[₹,%x]|Rs\.?|cr(ore)?/g, "").trim(), v = parseFloat(raw);
+    if (!isFinite(v)) continue;
+    const dec = (raw.split(".")[1] || "").length;
+    if (Number.isInteger(v) && v >= 2000 && v <= 2035) continue;          // years
+    if (Number.isInteger(v) && Math.abs(v) <= 12 && !/[%x]/.test(tok)) continue; // counts, list items
+    const tol = (c) => Math.max(0.6 * Math.pow(10, -dec), Math.abs(c) * 0.012);
+    const ok = pool.some((c) => Math.abs(Math.abs(v) - Math.abs(c)) <= tol(c));
+    found.push({ tok, ok, idx: mm.index, len: mm[0].length });
+  }
+  return found;
+}
+function mdSafe(text, checks) {
+  let out = "", last = 0;
+  for (const c of checks || []) { out += esc(text.slice(last, c.idx)) + `<span class="${c.ok ? "ok" : ""}">${c.ok ? "" : "<mark>"}${esc(text.slice(c.idx, c.idx + c.len))}${c.ok ? "" : "</mark>"}</span>`; last = c.idx + c.len; }
+  out += esc(text.slice(last));
+  return out.split("\n").map((l) => l.startsWith("## ") ? `<h4>${l.slice(3)}</h4>` : l.startsWith("- ") ? `<li>${l.slice(2)}</li>` : l.trim() ? `<p>${l}</p>` : "").join("").replace(/(<li>.*?<\/li>)+/g, (x) => `<ul>${x}</ul>`).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+}
+async function genMemo() {
+  if (!sample) return;
+  const btn = $("ai-gen"); btn.disabled = true; btn.textContent = "Writing…"; $("ai-check").innerHTML = ""; $("ai-memo").innerHTML = `<p class="mute">Thinking…</p>`;
+  const ctx = context();
+  try {
+    const res = await sample(memoPrompt(), { modelTier: "default", onText: ({ text }) => { memoText = text; $("ai-memo").innerHTML = mdSafe(text); } });
+    memoText = res.text;
+    const chk = factCheck(memoText, ctx), okN = chk.filter((c) => c.ok).length;
+    $("ai-memo").innerHTML = mdSafe(memoText, chk);
+    const allOk = okN === chk.length;
+    $("ai-check").innerHTML = `<p class="small"><span class="chip ${allOk ? "green" : chk.length - okN <= 2 ? "yellow" : "red"}">${okN}/${chk.length} figures verified</span> <span class="mute">${allOk ? "Every number in the memo matches an engine value." : "Highlighted numbers could not be matched to an engine value: check them before relying on the memo."}</span></p>`;
+  } catch (e) {
+    $("ai-memo").innerHTML = `<p class="mute">${e?.code === "rate_limited" ? "Rate limited: try again in a minute." : e?.code === "not_granted" ? "AI access was not granted for this page." : "The AI analyst could not respond. The rule-based synthesis alongside still applies."}</p>`;
+  }
+  btn.disabled = false; btn.textContent = "Regenerate";
+}
+function synthesis() {
+  const r = R[cur], L = r.latest, m = L.m, S = L.score, P = S.pillars, a = D.companies[cur].annual, i = L.i, out = [];
+  const best = Object.entries(P).sort((x, y) => y[1] - x[1]), worst = best[best.length - 1], top = best[0];
+  out.push(`<b>Strongest pillar:</b> ${PNAMES[top[0]]} (${top[1].toFixed(0)}). <b>Weakest:</b> ${PNAMES[worst[0]]} (${worst[1].toFixed(0)}).`);
+  if (m.otherIncShare > 0.25 && S.inputs.cfoEbitda3 < 0.8) out.push(`<b>Connected signal:</b> other income is ${pct(m.otherIncShare, 0)} of PBT while 3-yr cash conversion is only ${pct(S.inputs.cfoEbitda3, 0)}, so headline profit overstates repayable cash.`);
+  else if (m.otherIncShare > 0.25) out.push(`<b>Connected signal:</b> ${pct(m.otherIncShare, 0)} of FY26 PBT is other income. Strip it out before judging profit growth; core EBITDA cover is ${xx(m.icr)}.`);
+  if (S.inputs.debtMinusEbitdaGrowth > 0.1) out.push(`<b>Connected signal:</b> borrowings have compounded ${pct(S.inputs.debtMinusEbitdaGrowth, 0)} a year faster than EBITDA over 3 years. Growth is being debt-funded.`);
+  if (m.cwipShare > 0.2 && a.fcf[i] < 0) out.push(`<b>Connected signal:</b> ${pct(m.cwipShare, 0)} of gross block is still under construction and FCF is negative, so repayment depends on projects being commissioned on time.`);
+  if (m.zZone !== "Safe" && P.debtService > 60) out.push(`<b>Tension:</b> Altman Z'' is ${m.zZone.toLowerCase()} (${m.z.toFixed(2)}), but debt service is sound. The low Z'' comes from thin working capital and modest asset returns, not from an inability to pay interest.`);
+  if (L.anomalies.some((x) => x.adverse)) out.push(`<b>Anomaly:</b> ${L.anomalies.filter((x) => x.adverse).map((x) => `${x.label} (z ${x.z.toFixed(1)})`).join(", ")} broke from the company's own 11-year pattern.`);
+  const prev = r.scores[i - 1]; if (prev) out.push(`<b>Momentum:</b> CEWIS ${prev.total.toFixed(0)} → ${S.total.toFixed(0)}; ${L.triggers.length ? L.triggers.length + " trigger(s) fired." : "no trigger fired."}`);
+  return out.map((x) => `<p style="margin:0 0 8px">${x}</p>`).join("");
+}
+let chatHist = [];
+const TOOLS = [
+  { name: "get_company_metrics", description: "Full computed credit data (statements last 5y, ratios, scores, flags, triggers, anomalies, peer medians) for a company symbol in the coverage universe.", inputSchema: { type: "object", properties: { symbol: { type: "string", enum: Object.keys(window.SNAPSHOT.companies) } }, required: ["symbol"] }, execute: ({ symbol }) => { if (!R[symbol]) throw new Error("Unknown symbol"); return context(symbol); } },
+  { name: "rank_universe", description: "Rank all covered companies on one metric for FY2026. metric: cewis | debt_to_ebitda | interest_cover | cfo_to_ebitda_3y | core_roce | altman_z | beneish_m | flag_points", inputSchema: { type: "object", properties: { metric: { type: "string" } }, required: ["metric"] },
+    execute: ({ metric }) => { const g = { cewis: (r) => r.latest.score.total, debt_to_ebitda: (r) => r.latest.m.debtEbitda, interest_cover: (r) => r.latest.m.icr, cash_conversion_3y_cfo_to_posttax_ebitda: (r) => r.latest.score.inputs.cfoEbitda3, core_roce: (r) => r.latest.m.roce, altman_z: (r) => r.latest.m.z, beneish_m: (r) => r.latest.beneish.m, flag_points: (r) => r.latest.score.flagPoints }[metric]; if (!g) throw new Error("Unknown metric"); return Object.entries(R).map(([s, r]) => ({ symbol: s, value: +g(r).toFixed(3) })).sort((x, y) => y.value - x.value); } },
+];
+async function ask(q) {
+  if (!sample || !q.trim()) return;
+  const box = $("chat"); box.insertAdjacentHTML("beforeend", `<div class="msg u">${esc(q)}</div>`);
+  const a = document.createElement("div"); a.className = "msg"; a.textContent = "Thinking…"; box.appendChild(a); box.scrollTop = box.scrollHeight;
+  chatHist.push({ role: "user", content: chatHist.length ? q : `${SYS} The analyst is currently viewing ${D.companies[cur].name} (${cur}). Use the tools to fetch data before answering; keep answers under 150 words.\n\nQuestion: ${q}` });
+  try {
+    const res = await sample(chatHist, { tools: TOOLS, cache: false, modelTier: "default", onText: ({ text }) => { a.textContent = text; box.scrollTop = box.scrollHeight; } });
+    a.textContent = res.text; chatHist.push({ role: "assistant", content: res.text });
+  } catch (e) { a.textContent = e?.code === "rate_limited" ? "Rate limited: try again shortly." : "Could not get an answer."; chatHist.pop(); }
+}
+function renderAI() {
+  $("ai-syn").innerHTML = synthesis();
+  if (!sample) { $("ai-gen").disabled = true; $("ai-note").textContent = "The Claude-powered memo and Q&A switch on when this page is opened inside Claude. The rule-based synthesis on the right always works."; }
+  $("presets").innerHTML = ["Why is the score where it is?", "Compare leverage with its peer", "Which covenant matters most?", "What would move it up a band?"].map((p) => `<button class="btn" type="button">${p}</button>`).join("");
+  if (memoText && $("ai-memo").dataset.co !== cur) { $("ai-memo").innerHTML = ""; $("ai-check").innerHTML = ""; memoText = ""; }
+  $("ai-memo").dataset.co = cur;
+}
+
+/* ---------------- data & method ---------------- */
+function renderData() {
+  const co = D.companies[cur];
+  $("da-prov").innerHTML = `<table class="stack"><tbody>
+  <tr><td data-l="Field"><b>Financial statements</b></td><td>${esc(D.source_name)}: <a href="${esc(co.url)}" style="color:var(--acc)">${esc(co.url)}</a></td></tr>
+  <tr><td><b>Basis</b></td><td>${esc(D.basis)}</td></tr><tr><td><b>Currency / units</b></td><td>${esc(D.currency)}; ${esc(D.units)}</td></tr>
+  <tr><td><b>Market data</b></td><td>${co.market_live ? esc(`${co.market_live.provider}; ${co.market_live.delayed ? "delayed" : "live"}; ${co.market_live.ts}`) : esc(D.price_as_of) + "; end-of-day, not real-time"}</td></tr>
+  <tr><td><b>Shareholding</b></td><td>${esc(co.shareholding.period)}: ${Object.entries(co.shareholding).filter(([k]) => k !== "period").map(([k, v]) => `${esc(k)} ${v}%`).join(" · ")}</td></tr>
+  <tr><td><b>Retrieved</b></td><td>${esc(D.retrieved_at)}</td></tr>
+  <tr><td><b>Integrity checks</b></td><td>Five accounting identities verified for every company-year (72 of 72 passed) before scoring.</td></tr></tbody></table>`;
+  $("da-refresh").innerHTML = `<p style="margin:0 0 8px"><span class="chip ${mode === "live" ? "green" : failures ? "red" : "yellow"}">${mode === "live" ? "Live pipeline connected" : "Snapshot mode"}</span></p>
+  <p class="small" style="margin:0 0 8px">${mode === "live" ? `Pulling from the local CreditLens pipeline. Last successful update: ${esc(lastOk)}.` : `This page is a published snapshot: financials as filed to FY2026 / Sep 2026, prices at the ${esc(D.price_as_of)}. Quarterly and annual accounts are never real-time; only quotes can be.`}</p>
+  <p class="small mute" style="margin:0">To run live: <code>pip install -r requirements.txt</code> then <code>python -m pipeline.server</code>, and open http://localhost:8050. The pipeline fetches statements from Screener.in and quotes from Yahoo Finance (NSE, delayed), caches them, retries failures with back-off, and keeps serving the last good dataset if a source is down. Refresh and Auto-refresh in the top bar then pull from it.${failures ? ` Last attempt failed ${failures}×: showing last good data.` : ""}</p>`;
+  const W = E.WEIGHTS;
+  const meth = [["Debt-service capacity", W.debtService, "EBITDA/interest (1.5x→8x); Debt/EBITDA (6x→1x); CFO/Debt (5%→50%)"], ["Cash-earnings quality", W.cashQuality, "3-yr CFO / post-tax EBITDA (60%→100%); accrual ratio (10%→−5%); 3-yr FCF/PAT (−0.5→0.8)"], ["Leverage trajectory", W.leverageTrend, "3-yr borrowings CAGR − EBITDA CAGR (+20pp→−10pp); 2-yr change in Debt/EBITDA (+1.5x→−1x)"], ["Distress & returns", W.distress, "Altman Z''-EM (3.25→7.0); core ROCE − cost of debt (−2pp→+10pp)"], ["Forensic integrity", W.forensic, "100 − 10 × weighted red-flag points across 14 tests"], ["Operating resilience", W.operating, "5-yr OPM volatility (8pp→1pp); 3-yr sales CAGR (−5%→15%); core ROCE (5%→20%)"]];
+  $("da-method").innerHTML = `<table class="stack"><thead><tr><th>Pillar</th><th class="num">Weight</th><th>Inputs (value scoring 0 → value scoring 100, linear, clamped)</th></tr></thead><tbody>${meth.map(([a, w, b]) => `<tr><td data-l="Pillar"><b>${a}</b></td><td class="num" data-l="Weight">${w}%</td><td data-l="Inputs">${b}</td></tr>`).join("")}</tbody></table>
+  <p class="small" style="margin:10px 0 0">Bands: ${E.BANDS.slice(0, 3).map((b) => `≥${b.min} ${b.label} → ${b.action}`).join("; ")}; below 45 High risk → Decline / escalate. Overrides: a High forensic level caps the band at Elevated; Altman distress with interest cover below 2x forces Decline.</p>`;
+  $("da-lim").innerHTML = ["Screener.in publishes condensed statements: current assets/liabilities, cash and receivables are not split out, so cash is not netted from debt and Altman X1 uses a proxy. The live pipeline adds cash from Yahoo Finance where available.",
+    "Beneish M is partial (5 of 8 indices from data, GMI via operating margin, AQI and SGAI neutral). Use it as a screen, never as proof of manipulation.",
+    "Larsen & Toubro's consolidated borrowings include its lending subsidiary (L&T Finance), which inflates group leverage relative to the engineering business.",
+    "One-off items (JSW Steel and Adani Enterprises FY2026 other income) need confirming against the annual report notes before a final credit decision.",
+    "Thresholds and weights are judgement-based and calibrated on a six-company universe. Back-test them on rated defaults before production use.",
+    "Banks and NBFCs are out of scope: their credit risk needs capital adequacy, asset quality and liquidity-coverage data.",
+    "AI memos are constrained to engine data and fact-checked number by number; the narrative interpretation still needs analyst review."].map((x) => `<li style="margin:4px 0">${x}</li>`).join("");
+}
+
+/* ---------------- refresh engine ---------------- */
+function status() {
+  const d = $("sdot"), t = $("stext");
+  d.className = "dot " + (mode === "live" ? "live" : failures ? "err" : "");
+  t.textContent = mode === "live" ? `Live · updated ${new Date(lastOk).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}` : `Snapshot · prices ${D.price_as_of.split(" ")[0]} close`;
+}
+async function refresh(manual) {
+  const b = $("refresh"); b.disabled = true; b.textContent = "Refreshing…";
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 8000);
+      const res = await fetch("api/universe", { cache: "no-store", signal: ctl.signal }); clearTimeout(to);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const j = await res.json(); if (!j.companies) throw new Error("bad payload");
+      D = j; mode = "live"; failures = 0; lastOk = j.status?.last_success || new Date().toISOString();
+      try { localStorage.setItem("cl-last", JSON.stringify(j)); } catch (e) {}
+      analyseAll(); render(); break;
+    } catch (e) {
+      if (mode === "snapshot" && !manual) break;      // published page: no server, stay quiet
+      failures++;
+      await new Promise((r) => setTimeout(r, 600 * 2 ** attempt));
+    }
+  }
+  status(); renderData(); b.disabled = false; b.textContent = "Refresh";
+  if (manual && mode === "snapshot") $("stext").textContent = "No live pipeline reachable · showing snapshot";
+}
+
+/* ---------------- search ---------------- */
+function suggest(q) {
+  const s = $("sugg"); q = q.trim().toLowerCase();
+  const list = Object.entries(D.companies).filter(([k, c]) => !q || k.toLowerCase().includes(q) || c.name.toLowerCase().includes(q));
+  let html = list.map(([k, c]) => `<button type="button" data-co="${k}" role="option"><span>${esc(c.name)}</span><span class="mute small">${k} · CEWIS ${R[k].latest.score.total.toFixed(0)}</span></button>`).join("");
+  if (q && !list.length) html = `<div class="small" style="padding:12px">"${esc(q)}" is not in this snapshot. ${mode === "live" ? `<button type="button" class="btn" data-fetch="${esc(q.toUpperCase())}">Fetch ${esc(q.toUpperCase())} from source</button>` : "Run the local pipeline and add it with <code>python -m pipeline.cli add SYMBOL</code>; any NSE symbol on Screener.in works."}</div>`;
+  s.innerHTML = html; s.style.display = "block";
+}
+async function fetchNew(symb) {
+  $("stext").textContent = `Fetching ${symb}…`;
+  try { const res = await fetch("api/company/" + encodeURIComponent(symb), { cache: "no-store" }); if (!res.ok) throw new Error(); const c = await res.json(); D.companies[symb] = c; analyseAll(); select(symb); }
+  catch (e) { $("stext").textContent = `Could not fetch ${symb}`; }
+}
+function select(s) { cur = s; try { localStorage.setItem("cl-co", s); } catch (e) {} $("sugg").style.display = "none"; $("q").value = ""; render(); }
+
+/* ---------------- routing ---------------- */
+const VIEWS = ["overview", "credit", "forensic", "peers", "statements", "ai", "data"];
+function view() { const h = location.hash.slice(1); return VIEWS.includes(h) ? h : "overview"; }
+function render() {
+  const v = view();
+  document.querySelectorAll(".view").forEach((s) => s.classList.toggle("on", s.id === "v-" + v));
+  document.querySelectorAll("#tabs a").forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#" + v));
+  document.title = `${D.companies[cur].name.replace(" Ltd", "")} · CreditLens`;
+  ({ overview: renderOverview, credit: renderCredit, forensic: renderForensic, peers: renderPeers, statements: renderStatements, ai: renderAI, data: renderData })[v]();
+  status();
+}
+
+/* ---------------- events ---------------- */
+$("q").addEventListener("input", (e) => suggest(e.target.value));
+$("q").addEventListener("focus", (e) => suggest(e.target.value));
+$("q").addEventListener("keydown", (e) => { if (e.key === "Enter") { const b = $("sugg").querySelector("button[data-co]"); if (b) select(b.dataset.co); } if (e.key === "Escape") $("sugg").style.display = "none"; });
+document.addEventListener("click", (e) => {
+  const c = e.target.closest("[data-co]"); if (c) { select(c.dataset.co); return; }
+  const f = e.target.closest("[data-fetch]"); if (f) { fetchNew(f.dataset.fetch); return; }
+  const so = e.target.closest("[data-sort]"); if (so) { const k = so.dataset.sort; sortDir = sortKey === k ? -sortDir : -1; sortKey = k; renderPeers(); return; }
+  const p = e.target.closest("#presets button"); if (p) { ask(p.textContent); return; }
+  if (!e.target.closest(".search")) $("sugg").style.display = "none";
+});
+window.addEventListener("hashchange", render);
+$("refresh").addEventListener("click", () => refresh(true));
+$("interval").addEventListener("change", (e) => { clearInterval(timer); const s = +e.target.value; if (s) timer = setInterval(() => refresh(false), s * 1000); });
+$("skin").addEventListener("click", () => { const b = document.body; b.dataset.skin = b.dataset.skin === "dark" ? "light" : "dark"; $("skin").textContent = b.dataset.skin === "dark" ? "Light" : "Dark"; try { localStorage.setItem("cl-skin", b.dataset.skin); } catch (e) {} render(); });
+$("st-csv").addEventListener("click", async () => {
+  const dl = window.claude?.use ? await window.claude.use("downloads").catch(() => null) : null;
+  if (dl) { try { await dl.save({ filename: `${cur}_financials.csv`, data: toCSV() }); return; } catch (e) {} }
+  try { await navigator.clipboard.writeText(toCSV()); $("st-csv").textContent = "Copied CSV to clipboard"; } catch (e) {}
+});
+$("st-copy").addEventListener("click", async () => { try { await navigator.clipboard.writeText(toCSV().replace(/,/g, "\t")); $("st-copy").textContent = "Copied"; setTimeout(() => ($("st-copy").textContent = "Copy table"), 1500); } catch (e) {} });
+$("ai-gen").addEventListener("click", genMemo);
+$("ai-copy").addEventListener("click", async () => { try { await navigator.clipboard.writeText(memoText); $("ai-copy").textContent = "Copied"; } catch (e) {} });
+$("askf").addEventListener("submit", (e) => { e.preventDefault(); const q = $("askq").value; $("askq").value = ""; ask(q); });
+
+/* ---------------- boot ---------------- */
+$("skin").textContent = document.body.dataset.skin === "dark" ? "Light" : "Dark";
+analyseAll(); render(); refresh(false);
+if (window.claude?.use) claude.use("sample").then((s) => { sample = s; if (view() === "ai") renderAI(); if (s) { $("ai-gen").disabled = false; $("ai-note").textContent = "Claude drafts a credit memo from the computed metrics only. Every figure it writes is then checked against the engine's numbers."; } }).catch(() => {});
+}
+</script>
+</body>
+</html>
