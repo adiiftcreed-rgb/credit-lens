@@ -1,5 +1,5 @@
 {
- "retrieved_at": "2026-12-22T14:20:36+05:30",
+ "retrieved_at": "2026-12-22T18:20:27+05:30",
  "price_as_of": "Yahoo Finance NSE quotes (delayed)",
  "currency": "INR",
  "units": "Rs crore (1 crore = 10 million) unless stated; per-share figures in Rs",
@@ -29,17 +29,17 @@
    "peer_group": "Steel",
    "url": "https://www.screener.in/company/TATASTEEL/consolidated/",
    "market": {
-    "price": 159.73,
-    "mcap": 200049.0,
+    "price": 159.6,
+    "mcap": 199237.0,
     "high52": 224.0,
     "low52": 157.0,
     "pe": 16.8,
     "book_value": 83.1,
-    "div_yield": 2.5,
+    "div_yield": 2.51,
     "roce": 12.5,
     "roe": 11.7,
     "face_value": 1.0,
-    "chg_pct": -0.54
+    "chg_pct": -0.62
    },
    "shareholding": {
     "period": "Sep 2026",
@@ -523,18 +523,18 @@
     "other_assets": 93330.0,
     "total_assets": 312522.0
    },
-   "statements_fetched_at": "2026-12-22T14:20:26+05:30",
+   "statements_fetched_at": "2026-12-22T18:20:19+05:30",
    "market_live": {
-    "price": 159.73,
+    "price": 159.6,
     "prev_close": 160.6,
-    "chg_pct": -0.54,
+    "chg_pct": -0.62,
     "volume": 0,
     "high52": null,
     "low52": null,
     "mcap_cr": null,
     "provider": "Yahoo Finance (NSE)",
     "delayed": true,
-    "ts": "2026-12-22T14:20:27+05:30",
+    "ts": "2026-12-22T18:20:20+05:30",
     "cash": {
      "cash_cr": 8885,
      "period": "2026-03-31",
@@ -552,17 +552,17 @@
    "peer_group": "Steel",
    "url": "https://www.screener.in/company/JSWSTEEL/consolidated/",
    "market": {
-    "price": 1304.7,
-    "mcap": 319719.0,
+    "price": 1315.2,
+    "mcap": 321626.0,
     "high52": 1370.0,
     "low52": 1082.0,
-    "pe": 20.4,
+    "pe": 20.5,
     "book_value": 463.0,
-    "div_yield": 0.55,
+    "div_yield": 0.54,
     "roce": 11.0,
     "roe": 10.2,
     "face_value": 1.0,
-    "chg_pct": -0.05
+    "chg_pct": 0.75
    },
    "shareholding": {
     "period": "Sep 2026",
@@ -1047,18 +1047,18 @@
     "other_assets": 94838.0,
     "total_assets": 252634.0
    },
-   "statements_fetched_at": "2026-12-22T14:20:29+05:30",
+   "statements_fetched_at": "2026-12-22T18:20:21+05:30",
    "market_live": {
-    "price": 1304.7,
+    "price": 1315.2,
     "prev_close": 1305.4,
-    "chg_pct": -0.05,
+    "chg_pct": 0.75,
     "volume": 0,
     "high52": null,
     "low52": null,
     "mcap_cr": null,
     "provider": "Yahoo Finance (NSE)",
     "delayed": true,
-    "ts": "2026-12-22T14:20:29+05:30",
+    "ts": "2026-12-22T18:20:21+05:30",
     "cash": {
      "cash_cr": 39245,
      "period": "2026-03-31",
@@ -1076,17 +1076,17 @@
    "peer_group": "Diversified",
    "url": "https://www.screener.in/company/RELIANCE/consolidated/",
    "market": {
-    "price": 1222.1,
-    "mcap": 1659089.0,
+    "price": 1235.0,
+    "mcap": 1671268.0,
     "high52": 1612.0,
     "low52": 1152.0,
-    "pe": 20.1,
+    "pe": 20.4,
     "book_value": 698.0,
     "div_yield": 0.49,
     "roce": 10.3,
     "roe": 8.91,
     "face_value": 10.0,
-    "chg_pct": -0.72
+    "chg_pct": 0.32
    },
    "shareholding": {
     "period": "Sep 2026",
@@ -1570,18 +1570,18 @@
     "other_assets": 631207.0,
     "total_assets": 2275033.0
    },
-   "statements_fetched_at": "2026-12-22T14:20:30+05:30",
+   "statements_fetched_at": "2026-12-22T18:20:22+05:30",
    "market_live": {
-    "price": 1222.1,
+    "price": 1235.0,
     "prev_close": 1231.0,
-    "chg_pct": -0.72,
+    "chg_pct": 0.32,
     "volume": 0,
     "high52": null,
     "low52": null,
     "mcap_cr": null,
     "provider": "Yahoo Finance (NSE)",
     "delayed": true,
-    "ts": "2026-12-22T14:20:31+05:30",
+    "ts": "2026-12-22T18:20:23+05:30",
     "cash": {
      "cash_cr": 137327,
      "period": "2026-03-31",
@@ -1599,17 +1599,17 @@
    "peer_group": "Diversified",
    "url": "https://www.screener.in/company/ADANIENT/consolidated/",
    "market": {
-    "price": 2272.8,
-    "mcap": 308447.0,
+    "price": 2268.3,
+    "mcap": 306999.0,
     "high52": 3245.0,
     "low52": 1753.0,
-    "pe": 96.0,
+    "pe": 95.5,
     "book_value": 724.0,
     "div_yield": 0.06,
     "roce": 5.8,
     "roe": 4.48,
     "face_value": 1.0,
-    "chg_pct": 0.19
+    "chg_pct": -0.01
    },
    "shareholding": {
     "period": "Sep 2026",
@@ -2092,18 +2092,18 @@
     "other_assets": 105220.0,
     "total_assets": 294858.0
    },
-   "statements_fetched_at": "2026-12-22T14:20:32+05:30",
+   "statements_fetched_at": "2026-12-22T18:20:24+05:30",
    "market_live": {
-    "price": 2272.8,
+    "price": 2268.3,
     "prev_close": 2268.5,
-    "chg_pct": 0.19,
+    "chg_pct": -0.01,
     "volume": 0,
     "high52": null,
     "low52": null,
     "mcap_cr": null,
     "provider": "Yahoo Finance (NSE)",
     "delayed": true,
-    "ts": "2026-12-22T14:20:32+05:30",
+    "ts": "2026-12-22T18:20:24+05:30",
     "cash": {
      "cash_cr": 6267,
      "period": "2026-03-31",
@@ -2121,17 +2121,17 @@
    "peer_group": "Capital goods",
    "url": "https://www.screener.in/company/LT/consolidated/",
    "market": {
-    "price": 4255.0,
-    "mcap": 586140.0,
+    "price": 4259.0,
+    "mcap": 586003.0,
     "high52": 4440.0,
     "low52": 3288.0,
-    "pe": 31.1,
+    "pe": 31.0,
     "book_value": 821.0,
     "div_yield": 0.89,
     "roce": 14.6,
     "roe": 15.9,
     "face_value": 2.0,
-    "chg_pct": -0.79
+    "chg_pct": -0.7
    },
    "shareholding": {
     "period": "Sep 2026",
@@ -2614,18 +2614,18 @@
     "other_assets": 366840.0,
     "total_assets": 484727.0
    },
-   "statements_fetched_at": "2026-12-22T14:20:34+05:30",
+   "statements_fetched_at": "2026-12-22T18:20:25+05:30",
    "market_live": {
-    "price": 4255.0,
+    "price": 4259.0,
     "prev_close": 4288.9,
-    "chg_pct": -0.79,
+    "chg_pct": -0.7,
     "volume": 0,
     "high52": null,
     "low52": null,
     "mcap_cr": null,
     "provider": "Yahoo Finance (NSE)",
     "delayed": true,
-    "ts": "2026-12-22T14:20:34+05:30",
+    "ts": "2026-12-22T18:20:25+05:30",
     "cash": {
      "cash_cr": 15391,
      "period": "2026-03-31",
@@ -2643,17 +2643,17 @@
    "peer_group": "IT services",
    "url": "https://www.screener.in/company/INFY/consolidated/",
    "market": {
-    "price": 1105.8,
-    "mcap": 449284.0,
+    "price": 1118.1,
+    "mcap": 453789.0,
     "high52": 1728.0,
     "low52": 980.0,
-    "pe": 14.2,
+    "pe": 14.4,
     "book_value": 244.0,
-    "div_yield": 4.38,
+    "div_yield": 4.29,
     "roce": 40.0,
     "roe": 31.9,
     "face_value": 5.0,
-    "chg_pct": -0.81
+    "chg_pct": 0.3
    },
    "shareholding": {
     "period": "Sep 2026",
@@ -3138,18 +3138,18 @@
     "other_assets": 102370.0,
     "total_assets": 163480.0
    },
-   "statements_fetched_at": "2026-12-22T14:20:35+05:30",
+   "statements_fetched_at": "2026-12-22T18:20:26+05:30",
    "market_live": {
-    "price": 1105.8,
+    "price": 1118.1,
     "prev_close": 1114.8,
-    "chg_pct": -0.81,
+    "chg_pct": 0.3,
     "volume": 0,
     "high52": null,
     "low52": null,
     "mcap_cr": null,
     "provider": "Yahoo Finance (NSE)",
     "delayed": true,
-    "ts": "2026-12-22T14:20:36+05:30",
+    "ts": "2026-12-22T18:20:27+05:30",
     "cash": {
      "cash_cr": 234,
      "period": "2026-03-31",
