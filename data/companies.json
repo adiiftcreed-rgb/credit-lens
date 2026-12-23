@@ -1,5 +1,5 @@
 {
- "retrieved_at": "2026-12-23T22:14:26+05:30",
+ "retrieved_at": "2026-12-24T02:05:54+05:30",
  "price_as_of": "Yahoo Finance NSE quotes (delayed)",
  "currency": "INR",
  "units": "Rs crore (1 crore = 10 million) unless stated; per-share figures in Rs",
@@ -523,7 +523,7 @@
     "other_assets": 93330.0,
     "total_assets": 312522.0
    },
-   "statements_fetched_at": "2026-12-23T22:14:17+05:30",
+   "statements_fetched_at": "2026-12-24T02:05:44+05:30",
    "market_live": {
     "price": 159.32,
     "prev_close": 160.3,
@@ -534,7 +534,7 @@
     "mcap_cr": null,
     "provider": "Yahoo Finance (NSE)",
     "delayed": true,
-    "ts": "2026-12-23T22:14:17+05:30",
+    "ts": "2026-12-24T02:05:45+05:30",
     "cash": {
      "cash_cr": 8885,
      "period": "2026-03-31",
@@ -1047,7 +1047,7 @@
     "other_assets": 94838.0,
     "total_assets": 252634.0
    },
-   "statements_fetched_at": "2026-12-23T22:14:20+05:30",
+   "statements_fetched_at": "2026-12-24T02:05:46+05:30",
    "market_live": {
     "price": 1307.2,
     "prev_close": 1312.2,
@@ -1058,7 +1058,7 @@
     "mcap_cr": null,
     "provider": "Yahoo Finance (NSE)",
     "delayed": true,
-    "ts": "2026-12-23T22:14:21+05:30",
+    "ts": "2026-12-24T02:05:47+05:30",
     "cash": {
      "cash_cr": 39245,
      "period": "2026-03-31",
@@ -1570,7 +1570,7 @@
     "other_assets": 631207.0,
     "total_assets": 2275033.0
    },
-   "statements_fetched_at": "2026-12-23T22:14:22+05:30",
+   "statements_fetched_at": "2026-12-24T02:05:48+05:30",
    "market_live": {
     "price": 1235.0,
     "prev_close": 1233.9,
@@ -1581,7 +1581,7 @@
     "mcap_cr": null,
     "provider": "Yahoo Finance (NSE)",
     "delayed": true,
-    "ts": "2026-12-23T22:14:22+05:30",
+    "ts": "2026-12-24T02:05:49+05:30",
     "cash": {
      "cash_cr": 137327,
      "period": "2026-03-31",
@@ -2092,7 +2092,7 @@
     "other_assets": 105220.0,
     "total_assets": 294858.0
    },
-   "statements_fetched_at": "2026-12-23T22:14:23+05:30",
+   "statements_fetched_at": "2026-12-24T02:05:50+05:30",
    "market_live": {
     "price": 2260.0,
     "prev_close": 2267.6,
@@ -2103,7 +2103,7 @@
     "mcap_cr": null,
     "provider": "Yahoo Finance (NSE)",
     "delayed": true,
-    "ts": "2026-12-23T22:14:23+05:30",
+    "ts": "2026-12-24T02:05:50+05:30",
     "cash": {
      "cash_cr": 6267,
      "period": "2026-03-31",
@@ -2614,7 +2614,7 @@
     "other_assets": 366840.0,
     "total_assets": 484727.0
    },
-   "statements_fetched_at": "2026-12-23T22:14:24+05:30",
+   "statements_fetched_at": "2026-12-24T02:05:51+05:30",
    "market_live": {
     "price": 4285.4,
     "prev_close": 4258.3,
@@ -2625,7 +2625,7 @@
     "mcap_cr": null,
     "provider": "Yahoo Finance (NSE)",
     "delayed": true,
-    "ts": "2026-12-23T22:14:25+05:30",
+    "ts": "2026-12-24T02:05:52+05:30",
     "cash": {
      "cash_cr": 15391,
      "period": "2026-03-31",
@@ -3138,7 +3138,7 @@
     "other_assets": 102370.0,
     "total_assets": 163480.0
    },
-   "statements_fetched_at": "2026-12-23T22:14:26+05:30",
+   "statements_fetched_at": "2026-12-24T02:05:53+05:30",
    "market_live": {
     "price": 1106.0,
     "prev_close": 1113.8,
@@ -3149,7 +3149,7 @@
     "mcap_cr": null,
     "provider": "Yahoo Finance (NSE)",
     "delayed": true,
-    "ts": "2026-12-23T22:14:26+05:30",
+    "ts": "2026-12-24T02:05:53+05:30",
     "cash": {
      "cash_cr": 234,
      "period": "2026-03-31",
